@@ -1,0 +1,39 @@
+services:
+  bluegate:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: bluegate-prod
+    restart: always
+    ports:
+      - "8080:8080"           # 透传网关或 Nginx Sidecar 接口
+      - "127.0.0.1:9090:9090" # 管理控制台仅绑定宿主机回环，通过 SSH 隧道访问更安全
+    environment:
+      - TZ=Asia/Shanghai
+      - BLUEGATE_ADMIN_TOKEN=${BLUEGATE_ADMIN_TOKEN:-change_me_in_prod}
+      - BLUEGATE_ALERT_WEBHOOK=${BLUEGATE_ALERT_WEBHOOK:-}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL:-https://api.deepseek.com/v1}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_MODEL=${OPENAI_MODEL:-deepseek-chat}
+    command:
+      - "--listen=:8080"
+      - "--admin=:9090"
+      - "--disposition=${BLUEGATE_DISPOSITION:-block}"
+      - "--upstream=${BLUEGATE_UPSTREAM:-http://host.docker.internal:3000}"
+      - "--staging=${BLUEGATE_STAGING:-}"
+      - "--data-dir=/data"
+    volumes:
+      - bluegate_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/_bluegate_sidecar/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+volumes:
+  bluegate_data:

@@ -1,0 +1,18 @@
+# macOS & IDE
+.DS_Store
+.idea/
+.vscode/
+
+# Personal notes / drafts (do not push to GitHub)
+Untitled*.md
+
+# Runtime state & instance secrets
+/data/
+*.key
+*.log
+
+# Compiled binaries & release bundles
+/bluegate
+/bluegate-*
+*.exe
+/dist/

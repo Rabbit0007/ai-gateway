@@ -1,0 +1,23 @@
+[Unit]
+Description=BlueGate AI Active Defense & Zero-FP Virtual Patch Gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/bluegate
+EnvironmentFile=-/etc/bluegate/bluegate.env
+ExecStart=/opt/bluegate/bluegate \
+  --listen ${BLUEGATE_LISTEN} \
+  --admin ${BLUEGATE_ADMIN} \
+  --disposition ${BLUEGATE_DISPOSITION} \
+  --upstream ${BLUEGATE_UPSTREAM} \
+  --staging ${BLUEGATE_STAGING} \
+  --data-dir /var/lib/bluegate
+Restart=always
+RestartSec=2s
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

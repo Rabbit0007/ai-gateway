@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>BlueGate — AI 渗透主动防御、反制溯源与自适应虚拟补丁控制台</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #283548;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --blue: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 26px;
+      background: #0f172a;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-green { background: rgba(34,197,94,0.16); color: #4ade80; border: 1px solid rgba(34,197,94,0.35); }
+    .badge-blue { background: rgba(56,189,248,0.16); color: #38bdf8; border: 1px solid rgba(56,189,248,0.35); }
+    .badge-amber { background: rgba(245,158,11,0.16); color: #fbbf24; border: 1px solid rgba(245,158,11,0.35); }
+    .badge-red { background: rgba(239,68,68,0.16); color: #f87171; border: 1px solid rgba(239,68,68,0.35); }
+    .badge-purple { background: rgba(168,85,247,0.16); color: #c084fc; border: 1px solid rgba(168,85,247,0.35); }
+
+    .container { max-width: 1440px; margin: 0 auto; padding: 18px 26px 48px; }
+    .grid-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 15px 17px;
+    }
+    .metric-label { font-size: 12px; color: var(--muted); }
+    .metric-val { font-size: 25px; font-weight: 700; margin-top: 3px; }
+    .metric-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 16px;
+      padding: 12px 15px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    button:hover { border-color: var(--blue); color: #fff; }
+    button.primary { background: #0284c7; border-color: #0ea5e9; color: #fff; font-weight: 600; }
+    button.primary:hover { background: #0369a1; }
+    button.purple { background: #7e22ce; border-color: #a855f7; color: #fff; font-weight: 600; }
+    button.danger { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 15px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .tab-btn { background: transparent; border: 1px solid transparent; color: var(--muted); font-size: 13px; padding: 7px 12px; }
+    .tab-btn.active { background: var(--panel-2); border-color: var(--blue); color: #fff; font-weight: 600; }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; background: rgba(15,23,42,0.5); }
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+    }
+    code { background: rgba(15,23,42,0.85); padding: 2px 6px; border-radius: 4px; color: #7dd3fc; word-break: break-all; }
+    pre {
+      background: #090d16;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 13px;
+      overflow-x: auto;
+      color: #cbd5e1;
+      max-height: 400px;
+    }
+    input, select {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12.5px;
+    }
+    .toast { font-size: 12.5px; color: #38bdf8; width: 100%; margin-top: 4px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    @media (max-width: 960px) { .two-col { grid-template-columns: 1fr; } }
+    .step-chain { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+    .step-pill {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 6px;
+      padding: 4px 8px; font-size: 11.5px;
+    }
+    .step-pill.trap { border-color: var(--red); background: rgba(239,68,68,0.1); }
+    .step-pill.oob { border-color: var(--purple); background: rgba(168,85,247,0.18); }
+    #authModal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      align-items: center; justify-content: center; z-index: 99;
+    }
+  </style>
+</head>
+<body>
+  <div id="authModal">
+    <div class="card" style="width:360px;">
+      <strong>输入管理控制台访问令牌 (Admin Token)</strong>
+      <p style="font-size:12px;color:var(--muted);">当前控制台已开启鉴权保护：</p>
+      <input id="adminTokenInput" type="password" style="width:100%;margin-bottom:10px;" placeholder="Admin Token" />
+      <button class="primary" style="width:100%;" onclick="submitAdminToken()">验证进入</button>
+    </div>
+  </div>
+
+  <header>
+    <div class="brand">
+      <h1>BlueGate 主动防御与反制网关</h1>
+      <span class="badge badge-green">主链路纯透传 · 0字节Body篡改</span>
+      <span class="badge badge-blue">多态动态蜜标防源码绕过</span>
+      <span id="dispBadge" class="badge badge-amber">处置策略: 静默阻断</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);">
+      <span>攻击处置模式：</span>
+      <select id="dispSelect" onchange="changeDisposition(this.value)">
+        <option value="block">稳妥静默阻断 (无特征 404)</option>
+        <option value="counter">主动反制沙箱 (慢速流 + 状态迷宫 + 假凭证OOB溯源)</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="grid-metrics">
+      <div class="card">
+        <div class="metric-label">累计正常透传请求</div>
+        <div class="metric-val" id="mPass" style="color:var(--green)">0</div>
+        <div class="metric-sub">总流量: <span id="mTotal">0</span> | 自动发现 API: <span id="mAPIs">0</span></div>
+      </div>
+      <div class="card">
+        <div class="metric-label">① 多态轻蜜标侦察阻断</div>
+        <div class="metric-val" id="mTrip" style="color:var(--red)">0</div>
+        <div class="metric-sub">实例动态派生诱饵 · 防源码黑名单绕过</div>
+      </div>
+      <div class="card">
+        <div class="metric-label">② 越权 / 并发竞争熔断</div>
+        <div class="metric-val" id="mBehav" style="color:var(--amber)">0</div>
+        <div class="metric-sub">IDOR枚举: <span id="mBehavSub">0</span> | 并发竞争锁: <span id="mRace">0</span></div>
+      </div>
+      <div class="card">
+        <div class="metric-label">③ 零误报虚拟补丁拦截</div>
+        <div class="metric-val" id="mVPatch" style="color:var(--blue)">0</div>
+        <div class="metric-sub">生效规则: <span id="mEnforceRules">0</span> (含JSON/盲注差分) | 样本: <span id="mCorpus">0</span></div>
+      </div>
+      <div class="card">
+        <div class="metric-label">反制诱捕 &amp; OOB 真源捕获</div>
+        <div class="metric-val" id="mOOB" style="color:var(--purple)">0</div>
+        <div class="metric-sub">沙箱消耗请求: <span id="mTrapped">0</span> | 封禁会话: <span id="mQuar">0</span></div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <span style="font-size:12.5px;font-weight:600;color:var(--muted);">一键全场景验证：</span>
+      <button onclick="runDrill('normal_traffic')">1. 正常流量 (含JSON POST)</button>
+      <button onclick="runDrill('recon_tripwire')">2. AI 侦察踩多态动态蜜标</button>
+      <button onclick="runDrill('idor_enumeration')">3. AI 遍历订单 (IDOR越权)</button>
+      <button onclick="runDrill('race_condition')">4. AI 12并发抢券 (条件竞争)</button>
+      <button class="primary" onclick="switchTab('redblue'); triggerRedBlue();">5. 离线红蓝对抗 (含JSON无报错盲注)</button>
+      <button class="purple" onclick="switchTab('trajectory'); runDrill('counter_canary_oob');">6. 破甲AI偷假.env触发真IP溯源与画像</button>
+      <div class="toast" id="toastMsg">就绪 — 点击上方任意按钮可实时体验全套防御、轨迹画像与反制溯源</div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabbtn-events" onclick="switchTab('events')">实时事件与封禁会话</button>
+      <button class="tab-btn" id="tabbtn-trajectory" onclick="switchTab('trajectory')">攻击探索轨迹 &amp; Agent 框架画像</button>
+      <button class="tab-btn" id="tabbtn-discovery" onclick="switchTab('discovery')">自动发现 API 资产表</button>
+      <button class="tab-btn" id="tabbtn-redblue" onclick="switchTab('redblue')">离线红蓝对抗与虚拟补丁</button>
+      <button class="tab-btn" id="tabbtn-counter" onclick="switchTab('counter')">多态蜜标 · OOB溯源 · 群告警</button>
+      <button class="tab-btn" id="tabbtn-export" onclick="switchTab('export')">生产 Nginx 配置与规则导出</button>
+    </div>
+
+    <!-- TAB 1: Events & Quarantine -->
+    <div class="tab-pane active" id="pane-events">
+      <div class="card" style="margin-bottom:15px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong>当前已隔离的 AI 攻击会话 / 指纹 (全状态落盘持久化)</strong>
+          <button class="danger" onclick="releaseAll()">清空全部封禁</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>会话身份 (ActorID)</th><th>触发防线</th><th>原因与证据</th><th>累计命中</th><th>操作</th></tr>
+          </thead>
+          <tbody id="quarTable"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <strong style="display:block;margin-bottom:10px;">全防线实时安全事件流</strong>
+        <table>
+          <thead>
+            <tr><th>时间</th><th>防线层级</th><th>动作</th><th>身份标识</th><th>请求 URI</th><th>详情与取证</th></tr>
+          </thead>
+          <tbody id="eventTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 2: Attacker Trajectory & Harness Profiling -->
+    <div class="tab-pane" id="pane-trajectory">
+      <div class="card">
+        <strong>攻击者完整探索路径还原 &amp; AI 渗透框架行为画像</strong>
+        <p style="font-size:12px;color:var(--muted);margin:6px 0 12px;">
+          自动按会话串联从初始探测、秒级大模型推理停顿（TTFT 间隔）、参数变异、踏入反制沙箱到带外暴露真实宿主 IP 的完整攻击链，自动判定对方使用的攻击工具家族。
+        </p>
+        <div id="trajContainer"></div>
+      </div>
+    </div>
+
+    <!-- TAB 3: API Asset Discovery -->
+    <div class="tab-pane" id="pane-discovery">
+      <div class="card">
+        <strong>旁路镜像自动发现的真实业务 API 资产表 (含 Query 与 POST JSON Body 字段)</strong>
+        <p style="font-size:12px;color:var(--muted);margin:6px 0 12px;">自动推断参数位置与业务语义，离线红蓝对抗直接读取该资产表对任意未知业务生成定制探测任务。</p>
+        <table>
+          <thead>
+            <tr><th>方法与归一化路由</th><th>示例路径</th><th>鉴权特征</th><th>采样次数</th><th>自动识别的参数位置与语义类型</th></tr>
+          </thead>
+          <tbody id="apiAssetTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 4: Offline Red-Blue & Virtual Patches -->
+    <div class="tab-pane" id="pane-redblue">
+      <div class="two-col" style="margin-bottom:15px;">
+        <div class="card">
+          <strong>启动离线红蓝对抗自动打虚拟补丁 (覆盖 Query + POST JSON + 4点布尔盲注差分)</strong>
+          <p style="font-size:12px;color:var(--muted);margin:6px 0 10px;">
+            即便后端业务完全屏蔽了 SQL 报错堆栈，也能通过 4 点布尔响应差分揪出静默盲注，并通过正常流量 `0.00%` 误报门禁后热加载上线。
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input id="stagingInput" style="flex:1;min-width:190px;" placeholder="离线克隆靶场地址" />
+            <select id="deployModeSelect">
+              <option value="enforce">热加载为：线上拦截 (Enforce)</option>
+              <option value="shadow">热加载为：影子观察 (Shadow)</option>
+            </select>
+            <button class="primary" id="runBattleBtn" onclick="triggerRedBlue()">开始多轮对抗收敛</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <strong>可选：接入外部大模型协同合成 (DeepSeek / Qwen / OpenAI 兼容)</strong>
+          <p style="font-size:12px;color:var(--muted);margin:6px 0 10px;">
+            当前引擎：<span id="llmStatus" class="badge badge-blue">自动发现 + 内置确定性引擎</span>
+          </p>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <input id="llmBase" placeholder="https://api.deepseek.com/v1" style="flex:1;min-width:155px;" />
+            <input id="llmModel" placeholder="deepseek-chat" style="width:120px;" />
+            <input id="llmKey" type="password" placeholder="API Key (sk-...)" style="flex:1;min-width:120px;" />
+            <button onclick="saveLLM()">保存</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:15px;">
+        <strong style="display:block;margin-bottom:10px;">已热加载的零误报虚拟补丁</strong>
+        <table>
+          <thead>
+            <tr><th>ID / 规则名称</th><th>类型 / 来源</th><th>目标接口与参数</th><th>正向白名单 / 归一化防护</th><th>正常流量门禁</th><th>模式与命中</th><th>操作</th></tr>
+          </thead>
+          <tbody id="rulesTable"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <strong style="display:block;margin-bottom:8px;">离线红蓝互搏与 0 误报裁判回放记录</strong>
+        <div id="battleSummary" style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">尚未运行离线对抗任务。</div>
+        <table>
+          <thead>
+            <tr><th>角色</th><th>目标端点</th><th>动作</th><th>探测样本 / 候选规则</th><th>验证结论</th></tr>
+          </thead>
+          <tbody id="battleTimeline"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 5: Polymorphic Baits, OOB Attribution & Real-Time IM Webhook -->
+    <div class="tab-pane" id="pane-counter">
+      <div class="two-col" style="margin-bottom:15px;">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>多态动态业务语境蜜标 (防看源码硬编码绕过)</strong>
+            <button onclick="rotateBaits()">立即轮换动态蜜标</button>
+          </div>
+          <p style="font-size:12px;color:var(--muted);margin:6px 0 10px;">
+            基于本实例随机密钥与业务真实 API 路由前缀动态派生，每次轮换生成全新 Header 与路径，旧周期蜜标继续保留有效捕获。
+          </p>
+          <div id="polyInfo" style="font-size:12.5px;">加载中...</div>
+        </div>
+
+        <div class="card">
+          <strong>飞书 / 钉钉 / 企业微信 / Webhook 实时告警推送</strong>
+          <p style="font-size:12px;color:var(--muted);margin:6px 0 10px;">
+            自动识别飞书、钉钉、企微机器人 URL 并渲染原生富文本告警卡片。状态：<span id="notifBadge" class="badge badge-amber">未开启</span>
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input id="webhookInput" style="flex:1;min-width:220px;" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..." />
+            <button class="primary" onclick="saveWebhook()">保存并启用</button>
+            <button onclick="testWebhook()">发送测试卡片</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>假凭证蜜标带外回连捕获记录 (Canary Out-of-Band 真实出口 IP 溯源)</strong>
+        <table style="margin-top:10px;">
+          <thead>
+            <tr><th>捕获时间</th><th>蜜标凭证 ID</th><th>关联攻击会话</th><th>扫描代理池 IP</th><th>回连暴露真实出口 IP</th><th>攻击者宿主工具链指纹</th></tr>
+          </thead>
+          <tbody id="oobTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 6: Export -->
+    <div class="tab-pane" id="pane-export">
+      <div class="two-col">
+        <div class="card">
+          <strong>生产环境 Nginx 零侵入旁路配置 (mirror + Fail-Open)</strong>
+          <pre id="nginxExport">加载中...</pre>
+        </div>
+        <div class="card">
+          <strong>导出的标准 ModSecurity / Coraza SecRule 虚拟补丁</strong>
+          <pre id="modsecExport">加载中...</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let adminToken = localStorage.getItem('bluegate_admin_token') || '';
+
+    async function apiFetch(url, opts = {}) {
+      opts.headers = opts.headers || {};
+      if (adminToken) opts.headers['X-BlueGate-Token'] = adminToken;
+      const res = await fetch(url, opts);
+      if (res.status === 401) {
+        document.getElementById('authModal').style.display = 'flex';
+        throw new Error('需要管理员令牌');
+      }
+      return res;
+    }
+
+    function submitAdminToken() {
+      adminToken = document.getElementById('adminTokenInput').value.trim();
+      localStorage.setItem('bluegate_admin_token', adminToken);
+      document.getElementById('authModal').style.display = 'none';
+      refreshOverview();
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      document.getElementById('tabbtn-' + name).classList.add('active');
+      document.getElementById('pane-' + name).classList.add('active');
+      if (name === 'export') loadExports();
+    }
+
+    function toast(msg) { document.getElementById('toastMsg').textContent = msg; }
+    function esc(s) { return s == null ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    function layerBadge(layer) {
+      if (layer === 'TRIPWIRE_RECON') return '<span class="badge badge-red">① 多态蜜标阻断</span>';
+      if (layer === 'BEHAVIOR_SESSION') return '<span class="badge badge-amber">② 会话越权熔断</span>';
+      if (layer === 'RACE_CONCURRENCY') return '<span class="badge badge-amber">② 并发竞争熔断</span>';
+      if (layer === 'VIRTUAL_PATCH') return '<span class="badge badge-blue">③ 虚拟补丁</span>';
+      if (layer === 'CANARY_ATTRIBUTION') return '<span class="badge badge-purple">★ OOB 真源捕获</span>';
+      return '<span class="badge badge-blue">' + esc(layer) + '</span>';
+    }
+
+    async function changeDisposition(mode) {
+      await apiFetch('/api/disposition', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({mode})
+      });
+      toast('已切换处置模式为: ' + (mode === 'counter' ? '主动反制与蜜标溯源沙箱' : '稳妥静默阻断'));
+      await refreshOverview();
+    }
+
+    async function rotateBaits() {
+      await apiFetch('/api/tripwire/rotate', {method: 'POST'});
+      toast('已完成多态动态蜜标轮换，新的响应头与业务语境诱饵路由已生效！');
+      await refreshOverview();
+    }
+
+    async function saveWebhook() {
+      const webhook_url = document.getElementById('webhookInput').value.trim();
+      await apiFetch('/api/notifier/config', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({webhook_url, enabled: webhook_url !== ''})
+      });
+      toast('实时告警 Webhook 配置已保存');
+      await refreshOverview();
+    }
+
+    async function testWebhook() {
+      const res = await apiFetch('/api/notifier/test', {method: 'POST'});
+      const data = await res.json();
+      toast(data.ok ? '测试告警卡片发送成功！' : ('发送失败: ' + data.error));
+      await refreshOverview();
+    }
+
+    async function refreshOverview() {
+      try {
+        const res = await apiFetch('/api/overview');
+        const data = await res.json();
+        const m = data.metrics;
+
+        const stInput = document.getElementById('stagingInput');
+        if (!stInput.value) stInput.value = data.staging_url;
+
+        document.getElementById('mPass').textContent = m.passthrough_requests;
+        document.getElementById('mTotal').textContent = m.total_requests;
+        document.getElementById('mAPIs').textContent = m.discovered_api_count;
+        document.getElementById('mTrip').textContent = m.tripwire_blocks;
+        document.getElementById('mBehav').textContent = m.behavior_blocks + m.concurrency_blocks;
+        document.getElementById('mBehavSub').textContent = m.behavior_blocks;
+        document.getElementById('mRace').textContent = m.concurrency_blocks;
+        document.getElementById('mVPatch').textContent = m.vpatch_blocks;
+        document.getElementById('mEnforceRules').textContent = m.active_enforce_rules;
+        document.getElementById('mCorpus').textContent = m.normal_corpus_size;
+        document.getElementById('mOOB').textContent = m.canary_oob_captures;
+        document.getElementById('mTrapped').textContent = m.counter_trapped_hits;
+        document.getElementById('mQuar').textContent = m.quarantined_actors;
+
+        document.getElementById('dispSelect').value = m.disposition_mode;
+        const db = document.getElementById('dispBadge');
+        if (m.disposition_mode === 'counter') {
+          db.textContent = '处置策略: 主动反制沙箱';
+          db.className = 'badge badge-purple';
+        } else {
+          db.textContent = '处置策略: 静默阻断';
+          db.className = 'badge badge-amber';
+        }
+
+        if (data.polymorphic_tripwires) {
+          const pt = data.polymorphic_tripwires;
+          const hdrList = Object.entries(pt.active_headers || {}).map(([k, v]) => `<code>${esc(k)}: ${esc(v)}</code>`).join('<br>');
+          document.getElementById('polyInfo').innerHTML =
+            `轮换代数: <span class="badge badge-blue">Epoch #${pt.epoch}</span> | 累计有效动态陷阱: <strong>${(pt.dynamic_paths || []).length}</strong> 个<br><div style="margin-top:6px">${hdrList}</div>`;
+        }
+
+        if (data.notifier) {
+          const nf = data.notifier;
+          const nb = document.getElementById('notifBadge');
+          if (nf.enabled) {
+            nb.textContent = `已启用 (${nf.platform}, 已推送 ${nf.sent_count} 条)`;
+            nb.className = 'badge badge-green';
+          } else {
+            nb.textContent = '未开启';
+            nb.className = 'badge badge-amber';
+          }
+          const wi = document.getElementById('webhookInput');
+          if (!wi.value && nf.webhook_url) wi.value = nf.webhook_url;
+        }
+
+        // Trajectories & Harness Profiling
+        const trajs = data.trajectories || [];
+        document.getElementById('trajContainer').innerHTML = trajs.map(t => {
+          const ipTag = t.unmasked_real_ip
+            ? `扫描代理: <code>${esc(t.scanner_ip)}</code> ➔ <span class="badge badge-red">已剥离代理捕获真IP: ${esc(t.unmasked_real_ip)}</span>`
+            : `客户端 IP: <code>${esc(t.scanner_ip)}</code>`;
+          const archClass = t.is_malicious ? 'badge-red' : 'badge-green';
+          const stepsHtml = (t.steps || []).map(st => {
+            const cls = st.phase === 'OOB_REAL_IP' ? 'oob' : (st.phase !== 'NORMAL_API' ? 'trap' : '');
+            const gap = st.delta_ms >= 800 ? `<span style="color:var(--amber)">[思考+${(st.delta_ms/1000).toFixed(1)}s]</span> ` : '';
+            return `<div class="step-pill ${cls}">#${st.step_index} ${gap}<strong>${esc(st.phase)}</strong> <code>${esc(st.method)} ${esc(st.uri)}</code> <span style="color:var(--muted)">(${esc(st.note)})</span></div>`;
+          }).join('<span style="color:var(--muted)">➔</span>');
+          return `
+            <div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px;background:#0c1322;">
+              <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                <div>
+                  <code>${esc(t.actor_id)}</code> &nbsp; ${ipTag} &nbsp; <span style="font-size:11.5px;color:var(--muted)">UA: ${esc(t.user_agent)}</span>
+                </div>
+                <div>
+                  画像判定: <span class="badge ${archClass}">${esc(t.harness_archetype)}</span>
+                  <span class="badge badge-blue">${esc(t.confidence)}</span>
+                </div>
+              </div>
+              <div class="step-chain">${stepsHtml}</div>
+            </div>`;
+        }).join('') || '<div style="color:var(--muted)">暂无轨迹记录</div>';
+
+        // Quarantined
+        document.getElementById('quarTable').innerHTML = (data.quarantined || []).map(q => `
+          <tr>
+            <td><code>${esc(q.actor_id)}</code><br><span style="font-size:11px;color:var(--muted)">IP: ${esc(q.actor.client_ip)}</span></td>
+            <td>${layerBadge(q.layer)}</td>
+            <td><strong>${esc(q.reason)}</strong><br><span style="font-size:12px;color:var(--muted)">${esc(q.evidence)}</span></td>
+            <td>${q.hit_count}</td>
+            <td><button onclick="releaseOne('${esc(q.actor_id)}')">解封</button></td>
+          </tr>
+        `).join('') || '<tr><td colspan="5" style="color:var(--muted)">暂无被封禁会话</td></tr>';
+
+        // Events
+        document.getElementById('eventTable').innerHTML = (data.events || []).slice(0, 35).map(ev => `
+          <tr>
+            <td style="white-space:nowrap;color:var(--muted)">${new Date(ev.timestamp).toLocaleTimeString()}</td>
+            <td>${layerBadge(ev.layer)}</td>
+            <td><code>${esc(ev.action)}</code></td>
+            <td><code>${esc(ev.actor.actor_id)}</code></td>
+            <td><code>${esc(ev.method)} ${esc(ev.uri)}</code></td>
+            <td><strong>${esc(ev.summary)}</strong><br><span style="font-size:12px;color:var(--muted)">${esc(ev.evidence)}</span></td>
+          </tr>
+        `).join('') || '<tr><td colspan="6" style="color:var(--muted)">暂无安全告警事件</td></tr>';
+
+        // Discovered APIs
+        document.getElementById('apiAssetTable').innerHTML = (data.discovered_apis || []).map(ep => `
+          <tr>
+            <td><code>${esc(ep.key)}</code></td>
+            <td><code>${esc(ep.sample_path)}</code></td>
+            <td>${ep.requires_auth ? '<span class="badge badge-blue">需登录凭证</span>' : '<span class="badge badge-green">公开端点</span>'}</td>
+            <td>${ep.observed_count}</td>
+            <td>${(ep.params || []).map(p =>
+              `<code>${esc(p.location)}:${esc(p.name)}</code> <span class="badge badge-purple">${esc(p.inferred_type)}</span>`
+            ).join(' &nbsp; ') || '<span style="color:var(--muted)">无动态参数</span>'}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="5" style="color:var(--muted)">等待正常流量经过自动梳理资产...</td></tr>';
+
+        // Rules
+        document.getElementById('rulesTable').innerHTML = (data.rules || []).map(r => {
+          const nextMode = r.mode === 'enforce' ? 'shadow' : 'enforce';
+          const modeLabel = r.mode === 'enforce'
+            ? `<span class="badge badge-green">线上拦截 (${r.hit_count})</span>`
+            : `<span class="badge badge-amber">影子观察 (${r.shadow_hit_count})</span>`;
+          const spec = r.block_entire_endpoint ? '整体封禁废弃未鉴权端点' :
+            [r.allowed_regex ? `允许正则: <code>${esc(r.allowed_regex)}</code>` : '',
+             r.forbid_double_encoding ? '防多层编码' : '',
+             r.forbid_path_traversal ? '路径归一化' : '',
+             r.forbid_sql_meta ? 'SQL结构防护' : '',
+             r.forbid_shell_meta ? '命令分隔符防护' : '',
+             r.forbid_internal_ssrf ? '防内网SSRF' : ''].filter(Boolean).join(' · ');
+          return `
+            <tr>
+              <td><code>${esc(r.id)}</code><br><strong>${esc(r.name)}</strong></td>
+              <td><span class="badge badge-blue">${esc(r.vuln_category)}</span><br><span style="font-size:11px;color:var(--muted)">${esc(r.source)}</span></td>
+              <td><code>${esc(r.path_pattern)}</code>${r.param_name ? `<br><code>${esc(r.target_location)}:${esc(r.param_name)}</code>` : ''}</td>
+              <td>${spec}</td>
+              <td><span class="badge badge-green">误报率 0.00%</span><br><span style="font-size:11px;color:var(--muted)">校验 ${r.verified_normal_count} 条正常样本</span></td>
+              <td>${modeLabel}</td>
+              <td>
+                <button onclick="toggleRuleMode('${esc(r.id)}','${nextMode}')">切为 ${nextMode}</button>
+                <button class="danger" onclick="deleteRule('${esc(r.id)}')">删除</button>
+              </td>
+            </tr>`;
+        }).join('') || '<tr><td colspan="7" style="color:var(--muted)">暂未加载虚拟补丁</td></tr>';
+
+        // OOB Hits
+        document.getElementById('oobTable').innerHTML = (data.oob_hits || []).map(h => `
+          <tr>
+            <td style="white-space:nowrap">${new Date(h.captured_at).toLocaleTimeString()}</td>
+            <td><code>bg_canary_${esc(h.canary_token)}</code><br><span style="font-size:11px;color:var(--muted)">诱饵源: ${esc(h.leaked_source_path)}</span></td>
+            <td><code>${esc(h.linked_actor_id)}</code></td>
+            <td><code>${esc(h.scanner_proxy_ip)}</code></td>
+            <td><span class="badge badge-red">${esc(h.callback_real_ip)}</span></td>
+            <td><code>${esc(h.callback_ua)}</code><br><span style="font-size:11px;color:var(--muted)">${esc(h.callback_uri)}</span></td>
+          </tr>
+        `).join('') || '<tr><td colspan="6" style="color:var(--muted)">暂无带外蜜标回连记录</td></tr>';
+
+        if (data.battles && data.battles.length > 0) renderBattle(data.battles[0]);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function renderBattle(b) {
+      document.getElementById('battleSummary').innerHTML =
+        `任务 <code>${esc(b.id)}</code> | 自动发现接口 <strong>${b.discovered_endpoints || 0}</strong> 个 | ` +
+        `迭代 <strong>${b.total_rounds}</strong> 轮 | 暴露薄弱点 <strong>${b.initial_vulns_found}</strong> 处 (含JSON无报错盲注) -> 剩余可绕过 <strong>${b.remaining_vulns}</strong> 处 | ` +
+        `0误报裁判打回重写 <strong>${b.judge_rejections}</strong> 次 | 终局正常业务误报 <strong>${b.false_positives} (0.00%)</strong>`;
+
+      const roleBadge = (role) => {
+        if (role === 'DISCOVERY') return '<span class="badge badge-purple">API自动发现</span>';
+        if (role === 'RED_AGENT') return '<span class="badge badge-red">红方探测 AI</span>';
+        if (role === 'BLUE_AGENT') return '<span class="badge badge-blue">蓝方补丁 AI</span>';
+        if (role === 'FP_JUDGE') return '<span class="badge badge-amber">0误报流量裁判</span>';
+        return '<span class="badge badge-green">网关原子热更新</span>';
+      };
+
+      document.getElementById('battleTimeline').innerHTML = (b.timeline || []).map(step => `
+        <tr>
+          <td>${roleBadge(step.role)}</td>
+          <td><code>${esc(step.endpoint)}</code></td>
+          <td><strong>${esc(step.action)}</strong></td>
+          <td><code>${esc(step.payload || step.rule_summary || '-')}</code></td>
+          <td>${esc(step.result)}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function runDrill(scenario) {
+      toast('正在执行演练: ' + scenario + ' ...');
+      const res = await apiFetch('/api/drill', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({scenario})
+      });
+      const data = await res.json();
+      toast(data.message || '演练完成');
+      await refreshOverview();
+    }
+
+    async function triggerRedBlue() {
+      const btn = document.getElementById('runBattleBtn');
+      btn.disabled = true;
+      toast('正在对克隆靶场执行 Query + POST JSON 变形探测、4点布尔差分盲测与 0 误报回放...');
+      try {
+        const staging_url = document.getElementById('stagingInput').value;
+        const mode = document.getElementById('deployModeSelect').value;
+        const res = await apiFetch('/api/redblue/run', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({staging_url, mode})
+        });
+        const data = await res.json();
+        if (data.error) toast('错误: ' + data.error);
+        else {
+          toast(`收敛完成！合成 ${data.generated_rules ? data.generated_rules.length : 0} 条零误报虚拟补丁并已热更新上线`);
+          renderBattle(data);
+        }
+      } finally {
+        btn.disabled = false;
+        await refreshOverview();
+      }
+    }
+
+    async function releaseOne(actor_id) {
+      await apiFetch('/api/quarantine/release', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({actor_id})});
+      await refreshOverview();
+    }
+    async function releaseAll() {
+      await apiFetch('/api/quarantine/release', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({all: true})});
+      toast('已清空所有封禁记录');
+      await refreshOverview();
+    }
+    async function toggleRuleMode(rule_id, mode) {
+      await apiFetch('/api/rules/mode', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({rule_id, mode})});
+      await refreshOverview();
+    }
+    async function deleteRule(rule_id) {
+      await apiFetch('/api/rules/delete', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({rule_id})});
+      await refreshOverview();
+    }
+    async function saveLLM() {
+      const base_url = document.getElementById('llmBase').value;
+      const model = document.getElementById('llmModel').value;
+      const api_key = document.getElementById('llmKey').value;
+      await apiFetch('/api/llm/config', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({base_url, model, api_key})});
+      toast('大模型配置已更新');
+      await refreshOverview();
+    }
+    async function loadExports() {
+      const res = await apiFetch('/api/export');
+      const data = await res.json();
+      document.getElementById('modsecExport').textContent = data.modsecurity || '';
+      document.getElementById('nginxExport').textContent = data.nginx_conf || '';
+    }
+
+    refreshOverview();
+    setInterval(refreshOverview, 2500);
+  </script>
+</body>
+</html>
